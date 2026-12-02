@@ -5,6 +5,7 @@ import com.google.testing.compile.Compiler;
 import com.google.testing.compile.JavaFileObjects;
 import io.github.forgottenlab.emg.annotations.ViewGroups;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import javax.tools.JavaFileObject;
 import javax.tools.StandardLocation;
@@ -12,7 +13,10 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
+import static io.github.forgottenlab.emg.processor.DiskCompilation.compileOnDisk;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -458,8 +462,8 @@ class AutoViewProcessorCompilationTest {
     }
 
     @Test
-    void unicodeGroupProducesValidDefaultName() {
-        Compilation compilation = compile(source("test.emg.v2.unicode.entity.UserEntity", """
+    void unicodeGroupProducesValidDefaultName(@TempDir Path tempDir) {
+        DiskCompilation compilation = compileOnDisk(tempDir, source("test.emg.v2.unicode.entity.UserEntity", """
                 package test.emg.v2.unicode.entity;
 
                 import io.github.forgottenlab.emg.annotations.AutoView;
@@ -472,8 +476,10 @@ class AutoViewProcessorCompilationTest {
                 }
                 """));
 
-        assertSucceeded(compilation);
-        assertGeneratedAndCompiled(compilation, "test.emg.v2.unicode.model.view.User用户View");
+        assertTrue(compilation.successful(), () -> String.join(System.lineSeparator(), compilation.diagnostics()));
+        String target = "test/emg/v2/unicode/model/view/User用户View";
+        assertTrue(Files.isRegularFile(compilation.generatedSources().resolve(target + ".java")), target);
+        assertTrue(Files.isRegularFile(compilation.classOutput().resolve(target + ".class")), target + " class output");
     }
 
     private static JavaFileObject repeatSource() {

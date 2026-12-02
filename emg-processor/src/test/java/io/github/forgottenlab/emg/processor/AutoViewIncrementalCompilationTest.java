@@ -2,6 +2,8 @@ package io.github.forgottenlab.emg.processor;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import javax.annotation.processing.AbstractProcessor;
 import javax.annotation.processing.RoundEnvironment;
@@ -16,6 +18,7 @@ import javax.tools.ToolProvider;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
@@ -25,6 +28,7 @@ import java.util.Locale;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /** A small consumer compiled by real javac on every invocation, retaining disk outputs. */
 class AutoViewIncrementalCompilationTest {
@@ -65,20 +69,27 @@ class AutoViewIncrementalCompilationTest {
         assertConflict(result);
     }
 
-    @Test
-    void retainedSourceWithFreshClassOutputCanBeReused(@TempDir Path root) throws Exception {
+    @ParameterizedTest(name = "case-variant source path: {0}")
+    @ValueSource(booleans = {false, true})
+    void retainedSourceWithFreshClassOutputCanBeReused(boolean caseVariant, @TempDir Path root) throws Exception {
         Path entity = entity(root, fixture());
         assertTrue(compile(root, List.of(entity), "", new AutoModelProcessor()).ok());
         Path view = root.resolve("generated/" + RELATIVE_TARGET);
         byte[] before = Files.readAllBytes(view);
         Path freshClasses = root.resolve("fresh-classes");
         CountingProcessor processor = new CountingProcessor();
-        Result result = compile(root, freshClasses, List.of(entity, view), "", processor);
+        RetainedSource retainedSource = retainedSource(root, view, caseVariant);
+        Result result = compile(root, freshClasses, List.of(entity, retainedSource.path()), "", processor);
         assertTrue(processor.invocations > 0, "javac/APT must actually run");
         System.out.println("FRESH_CLASS_OUTPUT: " + result.messages());
+        assertArrayEquals(before, Files.readAllBytes(view));
+        if (!retainedSource.sameFile()) {
+            assertConflict(result);
+            assertFalse(Files.exists(freshClasses.resolve("META-INF/emg/views")));
+            return;
+        }
         assertTrue(result.ok(), result.messages());
         assertTrue(result.messages().contains("Reusing verified EMG View"), result.messages());
-        assertArrayEquals(before, Files.readAllBytes(view));
         assertTrue(Files.exists(freshClasses.resolve(TARGET.replace('.', '/') + ".class")));
         // A later invocation sees only the newly compiled class; its receipt must be restored.
         Result classOnly = compile(root, freshClasses, List.of(entity), "", new AutoModelProcessor());
@@ -86,20 +97,27 @@ class AutoViewIncrementalCompilationTest {
         assertTrue(classOnly.messages().contains("Reusing verified EMG View"), classOnly.messages());
     }
 
-    @Test
-    void freshClassOutputStillDetectsStaleRetainedSource(@TempDir Path root) throws Exception {
+    @ParameterizedTest(name = "case-variant source path: {0}")
+    @ValueSource(booleans = {false, true})
+    void freshClassOutputStillDetectsStaleRetainedSource(boolean caseVariant, @TempDir Path root) throws Exception {
         Path entity = entity(root, fixture());
         assertTrue(compile(root, List.of(entity), "", new AutoModelProcessor()).ok());
         Path view = root.resolve("generated/" + RELATIVE_TARGET);
         byte[] before = Files.readAllBytes(view);
         entity(root, changedSchemas().get(0));
-        Result result = compile(root, root.resolve("fresh-classes"), List.of(entity, view), "",
+        RetainedSource retainedSource = retainedSource(root, view, caseVariant);
+        Path freshClasses = root.resolve("fresh-classes");
+        Result result = compile(root, freshClasses, List.of(entity, retainedSource.path()), "",
                 new AutoModelProcessor());
-        assertFalse(result.ok());
-        assertTrue(result.messages().contains("EMG generated type is stale; clean regeneration is required"),
-                result.messages());
+        if (retainedSource.sameFile()) {
+            assertFalse(result.ok());
+            assertTrue(result.messages().contains("EMG generated type is stale; clean regeneration is required"),
+                    result.messages());
+        } else {
+            assertConflict(result);
+        }
         assertArrayEquals(before, Files.readAllBytes(view));
-        assertFalse(Files.exists(root.resolve("fresh-classes/META-INF/emg/views")),
+        assertFalse(Files.exists(freshClasses.resolve("META-INF/emg/views")),
                 "Validation failure must not write recovered ownership");
     }
 
@@ -207,6 +225,24 @@ class AutoViewIncrementalCompilationTest {
     }
 
     @Test
+    void externalHardLinkToGeneratedSourceDoesNotGrantOwnership(@TempDir Path root) throws Exception {
+        Path entity = entity(root, fixture());
+        assertTrue(compile(root, List.of(entity), "", new AutoModelProcessor()).ok());
+        Path view = root.resolve("generated/" + RELATIVE_TARGET);
+        Path external = root.resolve("src/" + RELATIVE_TARGET);
+        Files.createDirectories(external.getParent());
+        try {
+            Files.createLink(external, view);
+        } catch (AccessDeniedException | UnsupportedOperationException exception) {
+            assumeTrue(false, "Cannot create a hard link on the test file system: " + exception);
+        }
+        assertTrue(Files.isSameFile(view, external));
+        Path freshClasses = root.resolve("fresh-classes");
+        assertConflict(compile(root, freshClasses, List.of(entity, external), "", new AutoModelProcessor()));
+        assertFalse(Files.exists(freshClasses.resolve("META-INF/emg/views")));
+    }
+
+    @Test
     void corruptedOwnershipReceiptDoesNotGrantReuse(@TempDir Path root) throws Exception {
         Path entity = entity(root, fixture());
         assertTrue(compile(root, List.of(entity), "", new AutoModelProcessor()).ok());
@@ -283,6 +319,25 @@ class AutoViewIncrementalCompilationTest {
         assertFalse(result.ok(), result.messages());
         assertTrue(result.messages().contains("View 目标类型已存在: " + TARGET), result.messages());
     }
+
+    private static RetainedSource retainedSource(Path root, Path view, boolean caseVariant) throws IOException {
+        if (!caseVariant) {
+            return new RetainedSource(view, true);
+        }
+        Path alias = root.resolve("GENERATED/" + RELATIVE_TARGET);
+        assertNotEquals(view.toUri(), alias.toUri());
+        if (Files.notExists(alias)) {
+            // A case-sensitive file system can hold a separate, marked source at this spelling.
+            Files.createDirectories(alias.getParent());
+            Files.copy(view, alias);
+            assertNotEquals(view.toRealPath().toUri(), alias.toRealPath().toUri());
+            return new RetainedSource(alias, false);
+        }
+        assertEquals(view.toRealPath().toUri(), alias.toRealPath().toUri());
+        return new RetainedSource(alias, true);
+    }
+
+    private record RetainedSource(Path path, boolean sameFile) {}
 
     private static List<String> changedSchemas() throws IOException {
         String original = fixture();
