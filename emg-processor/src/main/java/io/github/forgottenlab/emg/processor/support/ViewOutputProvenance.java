@@ -88,16 +88,43 @@ public final class ViewOutputProvenance {
     }
 
     private boolean isLocalGeneratedSource(TypeElement existing, AutoViewMetadata view) {
+        boolean diagnostic = "true".equals(System.getenv("GITHUB_ACTIONS"))
+                && System.getProperty("os.name").startsWith("Windows")
+                && existing.getQualifiedName().contentEquals("test.emg.incremental.model.view.ProductBasicView");
         try {
             TreePath path = Trees.instance(environment).getPath(existing);
             if (path == null) {
+                if (diagnostic) System.out.println("EMG_PATH no Trees source after receipt read failed");
                 return false;
             }
             URI source = path.getCompilationUnit().getSourceFile().toUri();
+            if (diagnostic) {
+                System.out.println("EMG_PATH receipt read failed; Trees=" + source
+                        + " JVM=" + System.getProperty("java.vendor") + " " + System.getProperty("java.version")
+                        + " defaultCharset=" + java.nio.charset.Charset.defaultCharset());
+            }
             URI output = filer.getResource(StandardLocation.SOURCE_OUTPUT, view.getViewPackageName(),
                     view.getViewClassName() + ".java").toUri();
+            if (diagnostic) {
+                System.out.println("EMG_PATH Filer=" + output + " exact=" + source.equals(output));
+                if ("file".equals(source.getScheme()) && "file".equals(output.getScheme())) {
+                    Path left = Path.of(source);
+                    Path right = Path.of(output);
+                    System.out.println("EMG_PATH pathEquals=" + left.equals(right)
+                            + " regular=" + Files.isRegularFile(left, LinkOption.NOFOLLOW_LINKS)
+                            + "/" + Files.isRegularFile(right, LinkOption.NOFOLLOW_LINKS)
+                            + " symbolic=" + Files.isSymbolicLink(left) + "/" + Files.isSymbolicLink(right));
+                    try {
+                        System.out.println("EMG_PATH real=" + left.toRealPath(LinkOption.NOFOLLOW_LINKS)
+                                + " / " + right.toRealPath(LinkOption.NOFOLLOW_LINKS));
+                    } catch (IOException exception) {
+                        System.out.println("EMG_PATH realPathLookup=" + exception);
+                    }
+                }
+            }
             return source.equals(output) || isSameLocalSourceFile(source, output);
         } catch (IOException | IllegalArgumentException exception) {
+            if (diagnostic) System.out.println("EMG_PATH acquisition failure=" + exception);
             // Compilers without the Trees API keep the conservative receipt-only policy.
             return false;
         }
