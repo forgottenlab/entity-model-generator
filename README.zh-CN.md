@@ -1,8 +1,12 @@
 # Entity Model Generator (EMG)
 
-[English](README.md) | **简体中文**
-
 基于 Java APT 的编译期工具，从 Entity 生成标准模型和字段分组 View，减少可预测的重复代码。
+
+🌐 [English](README.md) · **简体中文**
+
+[![main 分支 CI 状态](https://img.shields.io/github/actions/workflow/status/forgottenlab/entity-model-generator/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/forgottenlab/entity-model-generator/actions/workflows/ci.yml)
+[![最新发布版本](https://img.shields.io/github/v/release/forgottenlab/entity-model-generator?style=flat-square&label=Release)](https://github.com/forgottenlab/entity-model-generator/releases)
+[![Apache 2.0 许可证](https://img.shields.io/badge/License-Apache%202.0-456e91?style=flat-square&labelColor=555555)](LICENSE)
 
 ## ✨ 项目概览
 
@@ -56,23 +60,23 @@ EMG 将可重复的部分交给编译期生成：
 
 ## ✅ 环境要求
 
-- Java 17
-- Maven
+- Java 17 编译目标（`--release 17`）
+- Maven，参考构建环境使用 JDK 17
 
-当前已验证环境为 Windows 11、Oracle JDK 17.0.12 和 Apache Maven 3.9.11。验证还覆盖了独立 Maven 消费者和空的隔离 Maven local repository。
+最新稳定 GitHub Release 是 [v1.2.2](https://github.com/forgottenlab/entity-model-generator/releases/tag/v1.2.2)，对应的 [hosted CI](https://github.com/forgottenlab/entity-model-generator/actions/runs/37617991169) 已在 Ubuntu 和 Temurin 17 下通过。
 
-Java 17 和 Maven 是当前唯一正式验证的工具链范围。项目尚未验证 Gradle，也未承诺 JDK 21 正式兼容。
+未发布的开发代码已使用 Windows 11、Oracle JDK 17.0.12 和 21.0.8、Maven 3.9.11 完成本地构建。每套 JDK 使用各自隔离的 Maven 仓库。
 
-CI workflow 面向 `ubuntu-latest` 上的 Temurin Java 17。其命令已在本地复现，但 hosted GitHub Actions 结果需在 push 或 pull request 后实际运行才能确认；当前不宣称 passing，也不展示通过徽章。
+[开发版 workflow](.github/workflows/ci.yml) 配置了 Ubuntu 和 Windows 上的 Temurin 17 与 21。扩展矩阵的 hosted 结果仍待验证。徽章反映 `main` 分支上的工作流状态。
 
 ## 📦 快速开始
 
 ### 1. 在本地安装 EMG
 
-`1.2.2` 尚未发布到 Maven Central。首次使用前，请克隆正式仓库并将当前源码安装到本地 Maven repository：
+Maven Central 当前无法取得 `1.2.2`。要使用已发布的源码版本，请构建对应标签并安装到本地 Maven 仓库。
 
 ```bash
-git clone https://github.com/forgottenlab/entity-model-generator.git
+git clone --branch v1.2.2 --single-branch https://github.com/forgottenlab/entity-model-generator.git
 cd entity-model-generator
 mvn clean install
 ```
@@ -316,6 +320,8 @@ View 输出带有内部 CLASS retention 的 `EmgGenerated` 标记（generator、
 
 增量重建替换 `CLASS_OUTPUT` 但保留生成源码输入时，只有 marker 匹配且编译器给出的源码文件身份与当前 `SOURCE_OUTPUT` 的目标资源完全一致，才允许恢复归属。通过 schema 与结构校验后，EMG 重建 class-output receipt。用户源码中复制的 marker、dependency class 和损坏 receipt 均不满足条件。只有 class 且缺少 receipt 时仍需 clean regeneration；此恢复依赖 JDK Trees API，不支持该 API 的编译器保持 receipt-only 策略。
 
+在 v1.2.2 中，更换 `CLASS_OUTPUT` 后，Windows 文件 URI 的大小写差异可能使保留的 View 被报为已有类型。可执行 `mvn clean compile` 重新生成。[未发布的修复](CHANGELOG.zh-CN.md#unreleased) 会核验实际源码是否是 Filer 的目标文件，并保留既有 provenance 校验。
+
 所选字段新增、删除、类型或顺序变化时，编译报告 `EMG generated type is stale; clean regeneration is required`。执行 `mvn clean compile` 后重新生成。从 1.2.0 升级时，没有 provenance 的历史输出也需要一次 clean 构建；Processor 不能安全猜测其归属。`emg-annotations` 与 `emg-processor` 版本应保持一致。该策略覆盖 View，不承诺 V1 Converter 增量再生成。删除或重命名 View 声明后，旧输出可能残留到下一次 clean 构建。
 
 ## 🎯 Demo 示例
@@ -335,7 +341,7 @@ Demo 还展示了在 service/controller 风格代码中使用生成类型，以�
 
 ## 🧪 测试
 
-当前 Processor 测试基线为 81 tests：
+[v1.2.2 Release](https://github.com/forgottenlab/entity-model-generator/releases/tag/v1.2.2) 记录了 81 项 Processor 测试，其中 19 项为增量测试。未发布的开发版包含 84 项 Processor 用例，其中 22 项为增量用例。
 
 | 测试类 | 数量 | 范围 |
 | --- | ---: | --- |
@@ -344,19 +350,21 @@ Demo 还展示了在 service/controller 风格代码中使用生成类型，以�
 | `AutoModelProcessorSpiTest` | 3 | SPI、ServiceLoader 和 supported annotation types |
 | `AutoViewProcessorCompilationTest` | 20 | V2 成功场景、组合、类型、顺序和 retention |
 | `AutoViewProcessorValidationTest` | 10 | V2 诊断、冲突与零部分输出 |
-| `AutoViewIncrementalCompilationTest` | 19 | 强制磁盘 javac、保留源码/class、更换 class-output 生命周期、provenance、真实冲突、过期 schema 与 Filer 实验 |
+| `AutoViewIncrementalCompilationTest` | 22 | 磁盘 javac、保留源码/class、更换 class-output 生命周期、文件身份、过期 schema、外部冲突与 Filer 实验 |
 
 Processor 回归使用真实 `javac`/APT/SPI 路径，包含 touch 未变化 Entity 后显式调用 javac 的非 clean 场景。项目也提供独立消费者和隔离 Maven repository 核验方式。
 
+当不同大小写指向同一文件时，回归检查复用及 stale 诊断。在大小写敏感的文件系统上，回归创建另一个带 marker 的源码并验证它会被拒绝。
+
 annotation processor fixture 使用通用 `ProductEntity`，仅用于验证协作能力，不代表任何真实应用的字段模型。一次 `mvn clean compile` 中，Lombok 提供源类型 accessor，EMG 生成 `ProductAiView`，MapStruct 生成并编译 `ProductMapperImpl`。EMG-first 与 Lombok-first 两个 processor path profile 均已验证，正确性不依赖其中任何顺序。`lombok-mapstruct-binding` 只协调 Lombok 与 MapStruct，不控制 EMG 执行顺序。
 
-从仓库根目录运行：
+从开发版检出目录构建，并将该检出的构件安装到本地 Maven 仓库。
 
 ```bash
-mvn clean test
+mvn clean install
 ```
 
-在本地安装 EMG 后，可用以下命令复现独立 consumer 检查：
+使用同一个本地 Maven 仓库复现独立消费者检查。
 
 ```bash
 mvn -f integration-fixtures/plain-emg/pom.xml clean compile
@@ -364,13 +372,13 @@ mvn -f integration-fixtures/annotation-processors/pom.xml -Porder-emg-first clea
 mvn -f integration-fixtures/annotation-processors/pom.xml -Porder-lombok-first clean compile
 ```
 
-此结果只证明当前 Java 17 + Maven 范围，不扩展为 Gradle、JDK 21 或发布就绪声明。
+每个 CI 任务使用全新的隔离 Maven 仓库。Reactor 的 `clean install` 执行测试和打包，并安装构件供三个独立消费者命令使用。
 
 ## 🛠️ 常见问题与排查
 
 ### 没有生成任何类
 
-检查普通 annotations 依赖和 `annotationProcessorPaths` 是否都存在，确认 `mvn -version` 使用 JDK 17，然后执行 `mvn clean compile`。来源必须是 class，并带有 `@AutoModel` 或 `@AutoView`；仅声明 `@ViewGroups` 不会触发生成。
+检查普通 annotations 依赖和 `annotationProcessorPaths` 是否都存在，通过 `mvn -version` 对照上文的构建环境，然后执行 `mvn clean compile`。来源必须是 class，并带有 `@AutoModel` 或 `@AutoView`。仅声明 `@ViewGroups` 不会触发生成。
 
 ### 提示 group 不存在或无效
 
@@ -390,13 +398,13 @@ mvn -f integration-fixtures/annotation-processors/pom.xml -Porder-lombok-first c
 
 ### 能否从 Maven Central 直接下载
 
-当前不能。请先在 EMG 仓库执行 `mvn clean install`，再让消费者使用本地 Maven repository 中的 `1.2.2`构件。
+当前不能。请先在 EMG 仓库执行 `mvn clean install`，再让消费者使用本地 Maven 仓库中的 `1.2.2` 构件。
 
 ## ⚠️ 当前限制
 
-- `1\.2.2` 尚未发布到 Maven Central，使用前需要本地执行 EMG 的 `mvn clean install`。
-- 尚未发布稳定 Release，也不声称 production-ready。
-- 只正式验证 Java 17 和 Maven；未验证 Gradle，也未承诺 JDK 21 正式兼容。
+- EMG 已发布稳定源码版本，生产环境就绪性尚未验证。
+- 本文档采用本地 Maven 构建方式安装。通过 GitHub Packages 进行远程 Maven 消费仍未验证。
+- Gradle 和 JDK 25 仍未验证。
 - 不支持 JoinView、View Converter 或 SQL 解析。
 - 不支持配置自定义输出包；View 固定使用 `model.view` 约定。
 - 只收集来源类直接声明的非 `static` 字段，不收集继承字段。
@@ -406,9 +414,11 @@ mvn -f integration-fixtures/annotation-processors/pom.xml -Porder-lombok-first c
 
 ## 🗺️ 路线图
 
-V1 标准模型生成和 V2 字段分组单表 View 已实现。仓库现已包含 Apache-2.0 许可证、开源 POM 元数据、独立兼容性 fixture 与 CI 定义。Integration Ready 尚余 hosted GitHub Actions 成功运行这一项门禁。
+V1 标准模型和 V2 字段分组单表 View 已实现。原 Integration Readiness 检查已在 v1.2.2 的 hosted CI 中通过，涵盖独立兼容性 fixture。扩展 hosted 矩阵和独立远程 Maven 消费仍待验证。
 
-路线图不是发布承诺。JoinView、SQL、自定义包、Gradle 支持、JDK 21 支持和 Maven Central 发布均未在当前版本中实现或承诺；任何后续功能都需要单独设计、验证和授权。
+JoinView、View Converter、SQL 解析和自定义输出包仍延期。Gradle 和 Maven Central 发布仍在当前验证和交付范围之外。
+
+路线图记录后续方向。具体发布范围和时间另行确认。
 
 ## 🤝 贡献与反馈
 

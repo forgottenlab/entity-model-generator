@@ -1,32 +1,32 @@
 # Changelog
 
-All notable changes to this project will be documented in this file.
+All notable changes to this project will be documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-The format follows Keep a Changelog principles.
+## [Unreleased]
+
+### Fixed
+
+- Recover ownership of a retained View when Windows file URIs differ in case and resolve to the same generated source. Stale schema and external type checks still apply.
+
+### Changed
+
+- Configure Ubuntu and Windows verification with Temurin JDK 17 and 21, keeping Java 17 as the compilation target. Each job builds EMG and checks the standalone consumers in an isolated Maven repository.
+
+## [1.2.2] - 2026-10-07
+
+### Fixed
+
+- Recover View ownership when `CLASS_OUTPUT` is replaced but the generated source remains at the current compiler `SOURCE_OUTPUT` target.
+- Restore the ownership receipt after validating the retained View. Preserve stale schema, external type conflict, and invalid provenance diagnostics.
 
 ## [1.2.1] - 2026-10-07
 
-### Fixed
-
-- Harden incremental annotation processing with generated output provenance tracking.
-- Distinguish EMG-owned generated views from user-defined and dependency types.
-- Avoid unsafe silent reuse of stale generated outputs.
-- Add diagnostics when generated schema becomes outdated.
-
 ### Added
 
-- Add internal `@EmgGenerated` provenance marker.
-- Add incremental javac/APT regression tests.
-
-### Compatibility
-
-- No breaking changes to public annotation APIs.
-- Existing 1.2.0 generated outputs require one clean regeneration.
-
----
-
-## 1.2.1
+- Introduce the internal `@EmgGenerated` provenance marker and compiler-output ownership receipts, with incremental javac regression tests.
+- Include standalone Maven fixtures for plain EMG and combined Lombok and MapStruct processing.
 
 ### Fixed
 
-- Harden incremental annotation processing with generated output provenance tracking.
+- Distinguish locally owned generated Views from user and dependency types, and diagnose stale schemas before reusing outputs.
+- Preserve existing public annotations. Upgrading from 1.2.0 requires one clean regeneration of Views created without provenance.

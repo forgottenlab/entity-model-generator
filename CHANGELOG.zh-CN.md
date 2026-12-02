@@ -1,32 +1,32 @@
 # 更新日志
 
-本文档记录本项目的重要版本变化。
+本文记录项目面向使用者的重要变更，格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
-格式参考 Keep a Changelog。
+## [Unreleased]
+
+### Fixed
+
+- 当 Windows 文件 URI 存在大小写差异且指向同一生成源码时，恢复保留 View 的归属。过期 schema 与外部类型检查继续生效。
+
+### Changed
+
+- 配置 Ubuntu 和 Windows 上的 Temurin JDK 17、21 验证组合，编译目标仍为 Java 17。每个任务使用独立的 Maven 仓库构建 EMG 并验证独立消费者。
+
+## [1.2.2] - 2026-10-07
+
+### Fixed
+
+- 当 `CLASS_OUTPUT` 被替换，且生成源码仍位于当前编译器的 `SOURCE_OUTPUT` 目标时，恢复 View 归属。
+- 校验保留的 View 后恢复 ownership receipt，保留过期 schema、外部类型冲突及无效 provenance 的诊断。
 
 ## [1.2.1] - 2026-10-07
 
-### 修复
+### Added
 
-- 通过生成产物 provenance（来源追踪）机制增强增量 Annotation Processing 安全性。
-- 区分 EMG 自身生成的 View、用户定义类型以及外部依赖类型。
-- 避免静默复用已经过期的生成产物。
-- 当生成结构与当前源码不一致时提供明确诊断。
+- 引入内部 `@EmgGenerated` provenance 标记与编译输出的 ownership receipt，并增加 javac 增量回归测试。
+- 提供普通 EMG 消费者以及与 Lombok、MapStruct 组合处理的独立 Maven fixture。
 
-### 新增
+### Fixed
 
-- 新增内部 `@EmgGenerated` 生成来源标记。
-- 新增增量 javac/APT 回归测试。
-
-### 兼容性
-
-- 未破坏公开 Annotation API。
-- 已由 1.2.0 生成的产物升级后需要执行一次 clean regeneration。
-
----
-
-## 1.2.1
-
-### 修复
-
-- 增强 Annotation Processor 生成输出 provenance 追踪能力。
+- 区分本地生成的 View、用户类型与依赖类型，并在复用生成物前诊断过期 schema。
+- 保持已有公开注解。从 1.2.0 升级时，缺少 provenance 的 View 需要一次 clean regeneration。

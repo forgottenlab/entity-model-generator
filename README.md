@@ -1,8 +1,12 @@
 # Entity Model Generator (EMG)
 
-**English** | [简体中文](README.zh-CN.md)
-
 A Java APT compile-time tool that generates standard models and grouped Views from entities, reducing predictable boilerplate.
+
+🌐 **English** · [简体中文](README.zh-CN.md)
+
+[![CI status on main](https://img.shields.io/github/actions/workflow/status/forgottenlab/entity-model-generator/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/forgottenlab/entity-model-generator/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/forgottenlab/entity-model-generator?style=flat-square&label=Release)](https://github.com/forgottenlab/entity-model-generator/releases)
+[![License Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-456e91?style=flat-square&labelColor=555555)](LICENSE)
 
 ## ✨ Overview
 
@@ -56,23 +60,23 @@ The project uses a multi-module Maven build. `emg-processor` sets `proc=none` wh
 
 ## ✅ Requirements
 
-- Java 17
-- Maven
+- Java 17 compilation target (`--release 17`)
+- Maven with JDK 17 as the reference build environment
 
-The verified environment is Windows 11, Oracle JDK 17.0.12, and Apache Maven 3.9.11. Validation also covered an independent Maven consumer and an initially empty, isolated Maven local repository.
+The latest stable GitHub Release is [v1.2.2](https://github.com/forgottenlab/entity-model-generator/releases/tag/v1.2.2). Its [hosted CI run](https://github.com/forgottenlab/entity-model-generator/actions/runs/37617991169) passed on Ubuntu with Temurin 17.
 
-Java 17 and Maven are the only formally verified toolchain scope. Gradle has not been verified, and formal JDK 21 compatibility is not claimed.
+The unreleased development code has passed local builds on Windows 11 with Oracle JDK 17.0.12 and 21.0.8, using Maven 3.9.11 and isolated Maven repositories.
 
-The CI workflow targets Temurin Java 17 on `ubuntu-latest`. Its commands are locally reproducible, but the hosted GitHub Actions result remains pending until the workflow runs after a push or pull request; no passing badge is claimed yet.
+The [development workflow](.github/workflows/ci.yml) configures Ubuntu and Windows with Temurin 17 and 21. Hosted results for this expanded matrix are pending. The badge tracks the workflow on `main`.
 
 ## 📦 Quick Start
 
 ### 1. Install EMG locally
 
-Version `1.2.2` is not published to Maven Central. Before first use, clone the official repository and install the current source into your local Maven repository:
+Version `1.2.2` is not available from Maven Central. To use the published source version, build the release tag and install it into your local Maven repository.
 
 ```bash
-git clone https://github.com/forgottenlab/entity-model-generator.git
+git clone --branch v1.2.2 --single-branch https://github.com/forgottenlab/entity-model-generator.git
 cd entity-model-generator
 mvn clean install
 ```
@@ -316,6 +320,8 @@ View outputs carry an internal CLASS-retained `EmgGenerated` marker (generator, 
 
 If an incremental rebuild replaces `CLASS_OUTPUT` but retains generated source inputs, ownership can be recovered only when the marker matches and the compiler's source file identity exactly matches the target resource in its current `SOURCE_OUTPUT`. After schema and structure validation, EMG restores the class-output receipt. Copied markers in user sources, dependency classes, and corrupt receipts do not qualify. Class-only output without a receipt still requires clean regeneration; this recovery uses the JDK Trees API, with receipt-only behavior on unsupported compilers.
 
+In v1.2.2, case differences in Windows file URIs can cause a retained View to be reported as an existing type after `CLASS_OUTPUT` is replaced. Run `mvn clean compile` to regenerate it. The [unreleased fix](CHANGELOG.md#unreleased) verifies the actual source file against the Filer target and retains the existing provenance checks.
+
 Changing selected fields (adding, removing, changing types or order) fails with `EMG generated type is stale; clean regeneration is required`. Run `mvn clean compile` to regenerate. Existing outputs from 1.2.0 without provenance also require one clean build when upgrading; the Processor cannot safely infer their ownership. Keep `emg-annotations` and `emg-processor` versions aligned. This policy covers Views, not V1 Converter incremental regeneration. Removed or renamed View declarations can leave orphaned outputs until a clean build.
 
 ## 🎯 Demo
@@ -335,7 +341,7 @@ The Demo also shows generated types in service/controller-style code and extends
 
 ## 🧪 Testing
 
-The current Processor baseline contains 81 tests:
+The [v1.2.2 release notes](https://github.com/forgottenlab/entity-model-generator/releases/tag/v1.2.2) report 81 Processor tests, including 19 incremental tests. The unreleased development suite contains 84 Processor cases, including 22 incremental cases.
 
 | Test class | Count | Coverage |
 | --- | ---: | --- |
@@ -344,19 +350,21 @@ The current Processor baseline contains 81 tests:
 | `AutoModelProcessorSpiTest` | 3 | SPI, ServiceLoader, and supported annotation types |
 | `AutoViewProcessorCompilationTest` | 20 | V2 success cases, composition, types, order, and retention |
 | `AutoViewProcessorValidationTest` | 10 | V2 diagnostics, conflicts, and zero partial output |
-| `AutoViewIncrementalCompilationTest` | 19 | Forced disk javac, retained source/class, changed class-output lifecycle, provenance, real conflicts, stale schema, and Filer experiments |
+| `AutoViewIncrementalCompilationTest` | 22 | Disk javac, retained source/class, changed class-output lifecycle, file identity, stale schema, external conflicts, and Filer experiments |
 
 The Processor regression suite exercises real `javac`/APT/SPI paths, including non-clean compilations that explicitly invoke javac after touching an unchanged entity. Independent consumer and isolated Maven repository checks are also available.
 
+Case-variant tests verify reuse and stale diagnostics when both spellings address the same file. On a case-sensitive filesystem, they create a distinct marked source and verify rejection.
+
 The annotation-processor fixture uses a generic `ProductEntity` only to test interoperability; it does not represent any real application schema. In one `mvn clean compile`, Lombok supplies source accessors, EMG generates `ProductAiView`, and MapStruct generates and compiles `ProductMapperImpl`. Both the EMG-first and Lombok-first processor-path profiles are verified; correctness does not rely on either ordering. `lombok-mapstruct-binding` coordinates Lombok and MapStruct and does not control EMG execution order.
 
-Run from the repository root:
+From the development checkout, build and install its artifacts into the local Maven repository.
 
 ```bash
-mvn clean test
+mvn clean install
 ```
 
-After installing EMG locally, reproduce the standalone consumer checks with:
+Use that same local Maven repository to reproduce the standalone consumer checks.
 
 ```bash
 mvn -f integration-fixtures/plain-emg/pom.xml clean compile
@@ -364,13 +372,13 @@ mvn -f integration-fixtures/annotation-processors/pom.xml -Porder-emg-first clea
 mvn -f integration-fixtures/annotation-processors/pom.xml -Porder-lombok-first clean compile
 ```
 
-This evidence applies only to the current Java 17 + Maven scope. It does not establish Gradle, JDK 21, or release readiness.
+Each CI job uses a fresh isolated Maven repository. The reactor's `clean install` runs the tests, packages the artifacts, and installs them for the three standalone consumer compilations.
 
 ## 🛠️ Troubleshooting / FAQ
 
 ### No classes are generated
 
-Confirm that both the regular annotations dependency and `annotationProcessorPaths` are present, verify that `mvn -version` uses JDK 17, and run `mvn clean compile`. The source must be a class annotated with `@AutoModel` or `@AutoView`; `@ViewGroups` alone does not trigger generation.
+Confirm that both the regular annotations dependency and `annotationProcessorPaths` are present, check the Maven runtime with `mvn -version` against the build environments above, and run `mvn clean compile`. The source must be a class annotated with `@AutoModel` or `@AutoView`. A standalone `@ViewGroups` annotation does not trigger generation.
 
 ### A group is missing or invalid
 
@@ -394,9 +402,9 @@ Not currently. Run `mvn clean install` in the EMG repository first, then let the
 
 ## ⚠️ Current Limitations
 
-- Version `1.2.2` is not published to Maven Central; EMG must be installed locally with `mvn clean install` before use.
-- No stable Release has been published, and the project does not claim production readiness.
-- Only Java 17 and Maven are formally verified. Gradle is unverified, and formal JDK 21 compatibility is not claimed.
+- EMG has a stable source release. Production readiness has yet to be verified.
+- The documented install path uses a local Maven build. Remote Maven consumption through GitHub Packages remains unverified.
+- Gradle and JDK 25 remain unverified.
 - JoinView, View Converter, and SQL parsing are not supported.
 - Custom output packages are not configurable; Views use the fixed `model.view` convention.
 - Only directly declared, non-`static` source fields are collected; inherited fields are excluded.
@@ -406,9 +414,11 @@ Not currently. Run `mvn clean install` in the EMG repository first, then let the
 
 ## 🗺️ Roadmap
 
-V1 standard model generation and V2 grouped single-table Views are implemented. The repository now includes Apache-2.0 licensing, open-source POM metadata, standalone compatibility fixtures, and a CI definition. The remaining Integration Ready gate is a successful hosted GitHub Actions run.
+V1 standard models and V2 grouped single-table Views are implemented. The original Integration Readiness checks, including the standalone compatibility fixtures, passed in the hosted CI run for v1.2.2. The expanded hosted matrix and independent remote Maven consumption are still open.
 
-The roadmap is not a release commitment. JoinView, SQL, custom packages, Gradle support, JDK 21 support, and Maven Central publication are neither implemented nor promised for the current version. Any later feature requires separate design, validation, and authorization.
+JoinView, View Converter, SQL parsing, and custom output packages are deferred. Gradle and Maven Central publication are outside the current verification and delivery scope.
+
+The roadmap describes future work. Release scope and timing are decided separately.
 
 ## 🤝 Contributing and Feedback
 

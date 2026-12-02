@@ -18,7 +18,12 @@ import javax.lang.model.util.Elements;
 import javax.tools.StandardLocation;
 import java.io.IOException;
 import java.io.Writer;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystemNotFoundException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
@@ -32,7 +37,7 @@ import java.util.Set;
  * Compiler-visible provenance plus local compiler output ownership.
  * Retained SOURCE_OUTPUT inputs can recover ownership if CLASS_OUTPUT was replaced.
  * A marker shipped by a dependency alone does not grant local output ownership.
- * All output access goes through Filer locations, never filesystem-path inference.
+ * Filer supplies the output location. The filesystem only corroborates source identity.
  */
 public final class ViewOutputProvenance {
     public static final String MARKER = "io.github.forgottenlab.emg.annotations.internal.EmgGenerated";
@@ -88,11 +93,35 @@ public final class ViewOutputProvenance {
             if (path == null) {
                 return false;
             }
-            return path.getCompilationUnit().getSourceFile().toUri().equals(
-                    filer.getResource(StandardLocation.SOURCE_OUTPUT, view.getViewPackageName(),
-                            view.getViewClassName() + ".java").toUri());
+            URI source = path.getCompilationUnit().getSourceFile().toUri();
+            URI output = filer.getResource(StandardLocation.SOURCE_OUTPUT, view.getViewPackageName(),
+                    view.getViewClassName() + ".java").toUri();
+            return source.equals(output) || isSameLocalSourceFile(source, output);
         } catch (IOException | IllegalArgumentException exception) {
             // Compilers without the Trees API keep the conservative receipt-only policy.
+            return false;
+        }
+    }
+
+    private static boolean isSameLocalSourceFile(URI source, URI output) {
+        if (!"file".equalsIgnoreCase(source.getScheme()) || !"file".equalsIgnoreCase(output.getScheme())) {
+            return false;
+        }
+        try {
+            Path sourcePath = Path.of(source);
+            Path outputPath = Path.of(output);
+            // Limit the fallback to equivalent path spellings, excluding differently named links.
+            if (!sourcePath.equals(outputPath)) {
+                return false;
+            }
+            // Path.equals (also a shortcut in Files.isSameFile) does not check the filesystem.
+            // Compare the actual directory entries case-sensitively without resolving link aliases.
+            Path actualSource = sourcePath.toRealPath(LinkOption.NOFOLLOW_LINKS);
+            Path actualOutput = outputPath.toRealPath(LinkOption.NOFOLLOW_LINKS);
+            return actualSource.toString().equals(actualOutput.toString())
+                    && Files.isRegularFile(actualOutput, LinkOption.NOFOLLOW_LINKS);
+        } catch (IOException | IllegalArgumentException | FileSystemNotFoundException
+                 | UnsupportedOperationException | SecurityException exception) {
             return false;
         }
     }
