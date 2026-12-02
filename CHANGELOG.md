@@ -6,7 +6,7 @@ All notable changes to this project will be documented here. The format follows 
 
 ### Fixed
 
-- Recover ownership of a retained View when Windows file URIs differ in case and resolve to the same generated source. Stale schema and external type checks still apply.
+- Recover ownership of a retained View when Windows file URIs use different casing or short and long names for the same generated source. Stale schema and external type checks still apply.
 
 ### Changed
 

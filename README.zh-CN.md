@@ -320,7 +320,7 @@ View 输出带有内部 CLASS retention 的 `EmgGenerated` 标记（generator、
 
 增量重建替换 `CLASS_OUTPUT` 但保留生成源码输入时，只有 marker 匹配且编译器给出的源码文件身份与当前 `SOURCE_OUTPUT` 的目标资源完全一致，才允许恢复归属。通过 schema 与结构校验后，EMG 重建 class-output receipt。用户源码中复制的 marker、dependency class 和损坏 receipt 均不满足条件。只有 class 且缺少 receipt 时仍需 clean regeneration；此恢复依赖 JDK Trees API，不支持该 API 的编译器保持 receipt-only 策略。
 
-在 v1.2.2 中，更换 `CLASS_OUTPUT` 后，Windows 文件 URI 的大小写差异可能使保留的 View 被报为已有类型。可执行 `mvn clean compile` 重新生成。[未发布的修复](CHANGELOG.zh-CN.md#unreleased) 会核验实际源码是否是 Filer 的目标文件，并保留既有 provenance 校验。
+在 v1.2.2 中，更换 `CLASS_OUTPUT` 后，Windows 文件 URI 的不同拼写可能使保留的 View 被报为已有类型。可执行 `mvn clean compile` 重新生成。[未发布的修复](CHANGELOG.zh-CN.md#unreleased) 对照 Filer 目标核验实际源码，覆盖大小写差异及 Windows 长短路径名，并保留既有 provenance 校验。
 
 所选字段新增、删除、类型或顺序变化时，编译报告 `EMG generated type is stale; clean regeneration is required`。执行 `mvn clean compile` 后重新生成。从 1.2.0 升级时，没有 provenance 的历史输出也需要一次 clean 构建；Processor 不能安全猜测其归属。`emg-annotations` 与 `emg-processor` 版本应保持一致。该策略覆盖 View，不承诺 V1 Converter 增量再生成。删除或重命名 View 声明后，旧输出可能残留到下一次 clean 构建。
 

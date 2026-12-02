@@ -6,7 +6,7 @@
 
 ### Fixed
 
-- 当 Windows 文件 URI 存在大小写差异且指向同一生成源码时，恢复保留 View 的归属。过期 schema 与外部类型检查继续生效。
+- 当 Windows 文件 URI 使用不同大小写或长短路径名且指向同一生成源码时，恢复保留 View 的归属。过期 schema 与外部类型检查继续生效。
 
 ### Changed
 

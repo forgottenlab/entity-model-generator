@@ -6,20 +6,16 @@ import com.google.testing.compile.JavaFileObjects;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import javax.tools.DiagnosticCollector;
-import javax.tools.JavaCompiler;
 import javax.tools.JavaFileObject;
-import javax.tools.StandardJavaFileManager;
-import javax.tools.ToolProvider;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+import static io.github.forgottenlab.emg.processor.DiskCompilation.compileOnDisk;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -281,7 +277,7 @@ class AutoModelProcessorHardeningTest {
     }
 
     @Test
-    void acceptsLowercaseAndUnicodeJavaIdentifiers() {
+    void acceptsLowercaseAndUnicodeJavaIdentifiers(@TempDir Path tempDir) throws IOException {
         JavaFileObject lowercase = source("test.emg.hardening.names.lower.entity.LowercaseEntity", """
                 package test.emg.hardening.names.lower.entity;
 
@@ -305,15 +301,13 @@ class AutoModelProcessorHardeningTest {
                 }
                 """);
 
-        Compilation compilation = compile(lowercase, unicode);
+        DiskCompilation compilation = compileOnDisk(tempDir, lowercase, unicode);
 
-        assertSucceeded(compilation);
-        String lowercaseDto = generatedSource(
-                compilation, "test.emg.hardening.names.lower.model.dto.lowercaseDTO"
-        );
-        String unicodeResponse = generatedSource(
-                compilation, "test.emg.hardening.names.unicode.model.response.用户BaseResponse"
-        );
+        assertTrue(compilation.successful(), () -> String.join(System.lineSeparator(), compilation.diagnostics()));
+        String lowercaseDto = Files.readString(compilation.generatedSources()
+                .resolve("test/emg/hardening/names/lower/model/dto/lowercaseDTO.java"), StandardCharsets.UTF_8);
+        String unicodeResponse = Files.readString(compilation.generatedSources()
+                .resolve("test/emg/hardening/names/unicode/model/response/用户BaseResponse.java"), StandardCharsets.UTF_8);
         assertContains(lowercaseDto, "public class lowercaseDTO");
         assertContains(unicodeResponse, "public class 用户BaseResponse", "private String 显示名;");
     }
@@ -545,61 +539,6 @@ class AutoModelProcessorHardeningTest {
         return JavaFileObjects.forSourceString(qualifiedName, content);
     }
 
-    private static DiskCompilation compileOnDisk(Path tempDir, JavaFileObject... sources) {
-        JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
-        if (compiler == null) {
-            throw new AssertionError("A full JDK with javac is required");
-        }
-
-        Path sourceDirectory = tempDir.resolve("src");
-        Path classOutput = tempDir.resolve("classes");
-        Path generatedSources = tempDir.resolve("generated");
-
-        try {
-            Files.createDirectories(sourceDirectory);
-            Files.createDirectories(classOutput);
-            Files.createDirectories(generatedSources);
-            List<Path> sourceFiles = new ArrayList<>();
-            for (JavaFileObject source : sources) {
-                String relativeName = source.getName().replace('\\', '/');
-                while (relativeName.startsWith("/")) {
-                    relativeName = relativeName.substring(1);
-                }
-                Path sourceFile = sourceDirectory.resolve(relativeName);
-                Files.createDirectories(sourceFile.getParent());
-                Files.writeString(sourceFile, source.getCharContent(false), StandardCharsets.UTF_8);
-                sourceFiles.add(sourceFile);
-            }
-
-            DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
-            try (StandardJavaFileManager fileManager = compiler.getStandardFileManager(
-                    diagnostics, Locale.ROOT, StandardCharsets.UTF_8)) {
-                Iterable<? extends JavaFileObject> units = fileManager.getJavaFileObjectsFromPaths(sourceFiles);
-                String classpath = System.getProperty(
-                        "surefire.test.class.path",
-                        System.getProperty("java.class.path")
-                );
-                List<String> options = List.of(
-                        "--release", "17",
-                        "-classpath", classpath,
-                        "-d", classOutput.toString(),
-                        "-s", generatedSources.toString()
-                );
-                JavaCompiler.CompilationTask task = compiler.getTask(
-                        null, fileManager, diagnostics, options, null, units
-                );
-                task.setProcessors(List.of(new AutoModelProcessor()));
-                boolean successful = task.call();
-                List<String> messages = diagnostics.getDiagnostics().stream()
-                        .map(diagnostic -> diagnostic.getKind() + ": " + diagnostic.getMessage(Locale.ROOT))
-                        .toList();
-                return new DiskCompilation(successful, messages, generatedSources);
-            }
-        } catch (IOException exception) {
-            throw new UncheckedIOException(exception);
-        }
-    }
-
     private static String generatedSource(Compilation compilation, String qualifiedName) {
         JavaFileObject source = compilation.generatedSourceFile(qualifiedName)
                 .orElseThrow(() -> new AssertionError("Missing generated source: " + qualifiedName));
@@ -663,8 +602,5 @@ class AutoModelProcessorHardeningTest {
         for (String fragment : fragments) {
             assertFalse(source.contains(fragment), () -> "Expected generated source not to contain: " + fragment);
         }
-    }
-
-    private record DiskCompilation(boolean successful, List<String> diagnostics, Path generatedSources) {
     }
 }

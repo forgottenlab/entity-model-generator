@@ -88,43 +88,16 @@ public final class ViewOutputProvenance {
     }
 
     private boolean isLocalGeneratedSource(TypeElement existing, AutoViewMetadata view) {
-        boolean diagnostic = "true".equals(System.getenv("GITHUB_ACTIONS"))
-                && System.getProperty("os.name").startsWith("Windows")
-                && existing.getQualifiedName().contentEquals("test.emg.incremental.model.view.ProductBasicView");
         try {
             TreePath path = Trees.instance(environment).getPath(existing);
             if (path == null) {
-                if (diagnostic) System.out.println("EMG_PATH no Trees source after receipt read failed");
                 return false;
             }
             URI source = path.getCompilationUnit().getSourceFile().toUri();
-            if (diagnostic) {
-                System.out.println("EMG_PATH receipt read failed; Trees=" + source
-                        + " JVM=" + System.getProperty("java.vendor") + " " + System.getProperty("java.version")
-                        + " defaultCharset=" + java.nio.charset.Charset.defaultCharset());
-            }
             URI output = filer.getResource(StandardLocation.SOURCE_OUTPUT, view.getViewPackageName(),
                     view.getViewClassName() + ".java").toUri();
-            if (diagnostic) {
-                System.out.println("EMG_PATH Filer=" + output + " exact=" + source.equals(output));
-                if ("file".equals(source.getScheme()) && "file".equals(output.getScheme())) {
-                    Path left = Path.of(source);
-                    Path right = Path.of(output);
-                    System.out.println("EMG_PATH pathEquals=" + left.equals(right)
-                            + " regular=" + Files.isRegularFile(left, LinkOption.NOFOLLOW_LINKS)
-                            + "/" + Files.isRegularFile(right, LinkOption.NOFOLLOW_LINKS)
-                            + " symbolic=" + Files.isSymbolicLink(left) + "/" + Files.isSymbolicLink(right));
-                    try {
-                        System.out.println("EMG_PATH real=" + left.toRealPath(LinkOption.NOFOLLOW_LINKS)
-                                + " / " + right.toRealPath(LinkOption.NOFOLLOW_LINKS));
-                    } catch (IOException exception) {
-                        System.out.println("EMG_PATH realPathLookup=" + exception);
-                    }
-                }
-            }
             return source.equals(output) || isSameLocalSourceFile(source, output);
         } catch (IOException | IllegalArgumentException exception) {
-            if (diagnostic) System.out.println("EMG_PATH acquisition failure=" + exception);
             // Compilers without the Trees API keep the conservative receipt-only policy.
             return false;
         }
@@ -137,16 +110,17 @@ public final class ViewOutputProvenance {
         try {
             Path sourcePath = Path.of(source);
             Path outputPath = Path.of(output);
-            // Limit the fallback to equivalent path spellings, excluding differently named links.
-            if (!sourcePath.equals(outputPath)) {
+            boolean equivalentSpelling = sourcePath.equals(outputPath);
+            // Windows javac may use a short pathname for the same directory entry.
+            if (!equivalentSpelling && !sourcePath.getFileSystem().getSeparator().equals("\\")) {
                 return false;
             }
-            // Path.equals (also a shortcut in Files.isSameFile) does not check the filesystem.
-            // Compare the actual directory entries case-sensitively without resolving link aliases.
+            // Actual names must match even when distinct names point to the same file via links.
             Path actualSource = sourcePath.toRealPath(LinkOption.NOFOLLOW_LINKS);
             Path actualOutput = outputPath.toRealPath(LinkOption.NOFOLLOW_LINKS);
             return actualSource.toString().equals(actualOutput.toString())
-                    && Files.isRegularFile(actualOutput, LinkOption.NOFOLLOW_LINKS);
+                    && Files.isRegularFile(actualOutput, LinkOption.NOFOLLOW_LINKS)
+                    && (equivalentSpelling || Files.isSameFile(sourcePath, outputPath));
         } catch (IOException | IllegalArgumentException | FileSystemNotFoundException
                  | UnsupportedOperationException | SecurityException exception) {
             return false;
