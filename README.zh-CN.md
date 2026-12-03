@@ -67,7 +67,7 @@ EMG 将可重复的部分交给编译期生成：
 
 未发布的开发代码已使用 Windows 11、Oracle JDK 17.0.12 和 21.0.8、Maven 3.9.11 完成本地构建。每套 JDK 使用各自隔离的 Maven 仓库。
 
-[开发版 workflow](.github/workflows/ci.yml) 配置了 Ubuntu 和 Windows 上的 Temurin 17 与 21。扩展矩阵的 hosted 结果仍待验证。徽章反映 `main` 分支上的工作流状态。
+开发版在 `main` 提交 `4c84c88` 上通过四组 hosted CI。Ubuntu 和 Windows 均通过 Temurin 17、21 验证。徽章反映 `main` 分支上的最新工作流状态。[Hosted CI 运行](https://github.com/forgottenlab/entity-model-generator/actions/runs/46870073506)
 
 ## 📦 快速开始
 
@@ -175,6 +175,50 @@ Maven 会自动把生成源码加入同一次编译。不需要 Spring、MyBatis
 消费者不需要把 `emg-core` 声明为普通依赖；Processor 会通过自身 Maven 依赖获得它。Processor 的服务描述文件为 `META-INF/services/javax.annotation.processing.Processor`，其中注册 `io.github.forgottenlab.emg.processor.AutoModelProcessor`。
 
 标准 Maven 构建会生成、注册并编译 `target/generated-sources/annotations` 中的源码。IDE 只负责编辑体验，不是生成成功的事实来源。
+
+### Maven 发布构件
+
+`io.github.forgottenlab.emg` 下的发布集合包含 `entity-model-generator` 父 POM，以及各自包含 JAR 和 POM 的三个模块。`emg-annotations` 提供公开注解，`emg-core` 提供共享元数据和工具，`emg-processor` 提供编译期处理器及服务描述文件。Demo 在 reactor 中构建，独立 fixture 验证消费。两者均排除在部署范围外。
+
+发布演练使用隔离的构建仓库、本地 `file:` staging 仓库，以及三个复制后的 fixture 各自使用的全新本地 Maven 仓库。在仓库根目录用 PowerShell 7.2 或更新版本运行，并切换 JDK 重复演练。每次选择检出目录以外的新输出路径。结果包括 Maven 日志、effective POM、staging 清单和消费者解析记录。日常本地安装请使用快速开始中的 Release 标签。
+
+```ps1
+./scripts/Test-MavenPublication.ps1 -OutputDirectory ../emg-staging-verification-jdk17
+```
+
+### 计划中的 GitHub Packages 访问方式
+
+计划通过 GitHub Packages 分发 Maven 构件。本地 staging 验证构件布局和独立 Maven 消费。远程发布与认证下载仍待验证。待 Maven 软件包版本发布并验证后，可按以下方式配置。
+
+在消费者 POM 中加入此仓库，并为 `emg-annotations` 和 `emg-processor` 使用同一已发布版本。
+
+```xml
+<repositories>
+    <repository>
+        <id>emg-github</id>
+        <url>https://maven.pkg.github.com/forgottenlab/entity-model-generator</url>
+        <snapshots><enabled>false</enabled></snapshots>
+    </repository>
+</repositories>
+```
+
+在 `~/.m2/settings.xml` 中添加同 ID 的服务器。通过以下环境变量提供 GitHub 用户名，以及具有 `read:packages` 权限的 classic PAT。账号还需拥有仓库访问权限。GitHub Maven registry 的公开软件包也要求认证。独立的消费者 Actions workflow 可在软件包允许该仓库读取时使用带 `packages: read` 权限的 `GITHUB_TOKEN`。跨仓库采用前需验证实际访问权限。[GitHub Maven registry](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-apache-maven-registry)
+
+```xml
+<settings>
+    <servers>
+        <server>
+            <id>emg-github</id>
+            <username>${env.EMG_PACKAGES_USER}</username>
+            <password>${env.EMG_PACKAGES_READ_TOKEN}</password>
+        </server>
+    </servers>
+</settings>
+```
+
+[发布 workflow](.github/workflows/publish-maven.yml) 仅接受从 `main` 手动触发。维护者先确认四个软件包均无该版本。流程要求 annotated tag 指向触发时的提交，Maven 和 CHANGELOG 版本一致，并且该提交的四组 hosted CI 均通过。只有发布 job 获得 `packages: write`。
+
+若版本已存在或部署中途失败，请用已授权的读取权限检查每个坐标和工作流日志。上传失败时可能已有部分文件入库。工作流禁止自动重跑。如果该版本已有任何部分入库，保留现有文件，修正面向新版本准备。核实所选版本尚未使用后，再发起新的手动运行。
 
 ## 🧩 V1 标准模型生成
 
@@ -398,7 +442,7 @@ mvn -f integration-fixtures/annotation-processors/pom.xml -Porder-lombok-first c
 
 ### 能否从 Maven Central 直接下载
 
-当前不能。请先在 EMG 仓库执行 `mvn clean install`，再让消费者使用本地 Maven 仓库中的 `1.2.2` 构件。
+请按快速开始检出 `v1.2.2` 标签并执行 `mvn clean install`。消费者随后从本地 Maven 仓库解析 `1.2.2` 构件。
 
 ## ⚠️ 当前限制
 
@@ -414,7 +458,7 @@ mvn -f integration-fixtures/annotation-processors/pom.xml -Porder-lombok-first c
 
 ## 🗺️ 路线图
 
-V1 标准模型和 V2 字段分组单表 View 已实现。原 Integration Readiness 检查已在 v1.2.2 的 hosted CI 中通过，涵盖独立兼容性 fixture。扩展 hosted 矩阵和独立远程 Maven 消费仍待验证。
+V1 标准模型和 V2 字段分组单表 View 已实现。原 Integration Readiness 检查已在 v1.2.2 的 hosted CI 中通过，涵盖独立兼容性 fixture。`main` 已通过扩展 hosted 矩阵，认证后的远程 Maven 消费仍待验证。
 
 JoinView、View Converter、SQL 解析和自定义输出包仍延期。Gradle 和 Maven Central 发布仍在当前验证和交付范围之外。
 

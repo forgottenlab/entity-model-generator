@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- 准备父 POM、Annotations、Core 和 Processor 的 Maven 发布，并提供验证独立消费者的本地 staging 演练。GitHub Packages 发布仍待验证。
+
 ### Fixed
 
 - 当 Windows 文件 URI 使用不同大小写或长短路径名且指向同一生成源码时，恢复保留 View 的归属。过期 schema 与外部类型检查继续生效。
