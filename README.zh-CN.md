@@ -65,6 +65,8 @@ EMG 将可重复的部分交给编译期生成：
 
 最新稳定 GitHub Release 是 [v1.2.2](https://github.com/forgottenlab/entity-model-generator/releases/tag/v1.2.2)，对应的 [hosted CI](https://github.com/forgottenlab/entity-model-generator/actions/runs/37617991169) 已在 Ubuntu 和 Temurin 17 下通过。
 
+当前开发版本为 `1.2.3`，其 Maven 构件尚未远程发布。要从稳定源码安装，请使用下文的 `v1.2.2`。
+
 未发布的开发代码已使用 Windows 11、Oracle JDK 17.0.12 和 21.0.8、Maven 3.9.11 完成本地构建。每套 JDK 使用各自隔离的 Maven 仓库。
 
 开发版在 `main` 提交 `4c84c88` 上通过四组 hosted CI。Ubuntu 和 Windows 均通过 Temurin 17、21 验证。徽章反映 `main` 分支上的最新工作流状态。[Hosted CI 运行](https://github.com/forgottenlab/entity-model-generator/actions/runs/46870073506)
@@ -385,7 +387,7 @@ Demo 还展示了在 service/controller 风格代码中使用生成类型，以�
 
 ## 🧪 测试
 
-[v1.2.2 Release](https://github.com/forgottenlab/entity-model-generator/releases/tag/v1.2.2) 记录了 81 项 Processor 测试，其中 19 项为增量测试。未发布的开发版包含 84 项 Processor 用例，其中 22 项为增量用例。
+[v1.2.2 Release](https://github.com/forgottenlab/entity-model-generator/releases/tag/v1.2.2) 记录了 81 项 Processor 测试，其中 19 项为增量测试。`1.2.3` 开发版包含 84 项 Processor 用例，其中 22 项为增量用例。
 
 | 测试类 | 数量 | 范围 |
 | --- | ---: | --- |
