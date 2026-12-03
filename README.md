@@ -1,12 +1,14 @@
-# Entity Model Generator (EMG)
+<h1 align="center">Entity Model Generator (EMG)</h1>
 
-A Java APT compile-time tool that generates standard models and grouped Views from entities, reducing predictable boilerplate.
+<p align="center">A Java APT compile-time tool that generates standard models and grouped Views from entities, reducing predictable boilerplate.</p>
 
-🌐 **English** · [简体中文](README.zh-CN.md)
+<p align="center">🌐 <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></p>
 
-[![CI status on main](https://img.shields.io/github/actions/workflow/status/forgottenlab/entity-model-generator/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/forgottenlab/entity-model-generator/actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/forgottenlab/entity-model-generator?style=flat-square&label=Release)](https://github.com/forgottenlab/entity-model-generator/releases)
-[![License Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-456e91?style=flat-square&labelColor=555555)](LICENSE)
+<p align="center">
+  <a href="https://github.com/forgottenlab/entity-model-generator/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/forgottenlab/entity-model-generator/ci.yml?branch=main&amp;style=flat-square&amp;label=CI" alt="CI status on main"></a>
+  <a href="https://github.com/forgottenlab/entity-model-generator/releases"><img src="https://img.shields.io/github/v/release/forgottenlab/entity-model-generator?style=flat-square&amp;label=Release" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-456e91?style=flat-square&amp;labelColor=555555" alt="License Apache 2.0"></a>
+</p>
 
 ## ✨ Overview
 

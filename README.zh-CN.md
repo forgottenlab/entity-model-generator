@@ -1,12 +1,14 @@
-# Entity Model Generator (EMG)
+<h1 align="center">Entity Model Generator (EMG)</h1>
 
-基于 Java APT 的编译期工具，从 Entity 生成标准模型和字段分组 View，减少可预测的重复代码。
+<p align="center">基于 Java APT 的编译期工具，从 Entity 生成标准模型和字段分组 View，减少可预测的重复代码。</p>
 
-🌐 [English](README.md) · **简体中文**
+<p align="center">🌐 <a href="README.md">English</a> · <strong>简体中文</strong></p>
 
-[![main 分支 CI 状态](https://img.shields.io/github/actions/workflow/status/forgottenlab/entity-model-generator/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/forgottenlab/entity-model-generator/actions/workflows/ci.yml)
-[![最新发布版本](https://img.shields.io/github/v/release/forgottenlab/entity-model-generator?style=flat-square&label=Release)](https://github.com/forgottenlab/entity-model-generator/releases)
-[![Apache 2.0 许可证](https://img.shields.io/badge/License-Apache%202.0-456e91?style=flat-square&labelColor=555555)](LICENSE)
+<p align="center">
+  <a href="https://github.com/forgottenlab/entity-model-generator/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/forgottenlab/entity-model-generator/ci.yml?branch=main&amp;style=flat-square&amp;label=CI" alt="main 分支 CI 状态"></a>
+  <a href="https://github.com/forgottenlab/entity-model-generator/releases"><img src="https://img.shields.io/github/v/release/forgottenlab/entity-model-generator?style=flat-square&amp;label=Release" alt="最新发布版本"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-456e91?style=flat-square&amp;labelColor=555555" alt="Apache 2.0 许可证"></a>
+</p>
 
 ## ✨ 项目概览
 
