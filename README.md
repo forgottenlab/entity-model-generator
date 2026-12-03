@@ -67,7 +67,7 @@ The latest stable GitHub Release is [v1.2.2](https://github.com/forgottenlab/ent
 
 The unreleased development code has passed local builds on Windows 11 with Oracle JDK 17.0.12 and 21.0.8, using Maven 3.9.11 and isolated Maven repositories.
 
-The [development workflow](.github/workflows/ci.yml) configures Ubuntu and Windows with Temurin 17 and 21. Hosted results for this expanded matrix are pending. The badge tracks the workflow on `main`.
+The development matrix passed all four hosted combinations on `main` at `4c84c88`: Ubuntu and Windows, each with Temurin 17 and 21. The badge tracks the latest workflow on `main`. [Hosted CI run](https://github.com/forgottenlab/entity-model-generator/actions/runs/46870073506)
 
 ## 📦 Quick Start
 
@@ -175,6 +175,50 @@ The consumer Maven configuration has two distinct responsibilities:
 Consumers do not need `emg-core` as a regular dependency; the Processor obtains it through its own Maven dependencies. The service descriptor is `META-INF/services/javax.annotation.processing.Processor`, which registers `io.github.forgottenlab.emg.processor.AutoModelProcessor`.
 
 A standard Maven build generates, registers, and compiles the source under `target/generated-sources/annotations`. The IDE is an editor aid, not the source of truth for generation success.
+
+### Maven publication
+
+The publication set under `io.github.forgottenlab.emg` consists of the `entity-model-generator` parent POM and three modules with a JAR and POM each. `emg-annotations` provides the public annotations, `emg-core` provides shared metadata and utilities, and `emg-processor` provides the compiler processor and its service descriptor. The Demo builds in the reactor and the standalone fixtures verify consumption. Deployment excludes both.
+
+The release rehearsal uses a new build repository, a local `file:` staging repository, and fresh local repositories for three copied fixtures. Run it from the repository root with PowerShell 7.2 or newer and repeat with each JDK. Choose a new output path outside the checkout on each run. The results include Maven logs, the effective POM, a staging inventory, and consumer resolution records. Use the release tag in Quick Start for a normal local installation.
+
+```ps1
+./scripts/Test-MavenPublication.ps1 -OutputDirectory ../emg-staging-verification-jdk17
+```
+
+### Planned GitHub Packages access
+
+GitHub Packages is the intended Maven distribution channel. Local staging verifies the artifact layout and independent Maven consumption. Remote publication and authenticated download remain unverified. Use the following configuration once a Maven package version has been published and verified.
+
+Add this repository to the consumer POM and use the published version for both `emg-annotations` and `emg-processor`.
+
+```xml
+<repositories>
+    <repository>
+        <id>emg-github</id>
+        <url>https://maven.pkg.github.com/forgottenlab/entity-model-generator</url>
+        <snapshots><enabled>false</enabled></snapshots>
+    </repository>
+</repositories>
+```
+
+Add a matching server to `~/.m2/settings.xml`. Supply the GitHub username and a personal access token (classic) with `read:packages` and repository access through the indicated environment variables. GitHub's Maven registry requires authentication for public packages as well. A separate consumer Actions workflow can use `GITHUB_TOKEN` with `packages: read` where the package permits that workflow repository to read it. Verify that access before adopting it across repositories. [GitHub Maven registry](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-apache-maven-registry)
+
+```xml
+<settings>
+    <servers>
+        <server>
+            <id>emg-github</id>
+            <username>${env.EMG_PACKAGES_USER}</username>
+            <password>${env.EMG_PACKAGES_READ_TOKEN}</password>
+        </server>
+    </servers>
+</settings>
+```
+
+The [publication workflow](.github/workflows/publish-maven.yml) runs only on manual dispatch from `main`. The maintainer confirms that the version is absent from all four packages. The workflow requires an annotated tag on the dispatch commit, matching Maven and changelog versions, and all four successful hosted CI jobs for that commit. Only the publishing job receives `packages: write`.
+
+If a version already exists or deployment stops partway, inspect every coordinate and the workflow logs with authorized read access. A failed upload can leave some files present. Automatic reruns are blocked. When any part of that version exists, preserve the uploaded files and prepare a new version for any correction. Submit a fresh dispatch only after confirming the chosen version is unused.
 
 ## 🧩 V1 Standard Model Generation
 
@@ -398,7 +442,7 @@ It controls only V1 Response names and Converter mappings. View members are inde
 
 ### Can EMG be downloaded directly from Maven Central?
 
-Not currently. Run `mvn clean install` in the EMG repository first, then let the consumer resolve the `1.2.2` artifacts from the local Maven repository.
+Use the `v1.2.2` tag and run `mvn clean install` as shown in Quick Start. The consumer then resolves `1.2.2` from your local Maven repository.
 
 ## ⚠️ Current Limitations
 
@@ -414,7 +458,7 @@ Not currently. Run `mvn clean install` in the EMG repository first, then let the
 
 ## 🗺️ Roadmap
 
-V1 standard models and V2 grouped single-table Views are implemented. The original Integration Readiness checks, including the standalone compatibility fixtures, passed in the hosted CI run for v1.2.2. The expanded hosted matrix and independent remote Maven consumption are still open.
+V1 standard models and V2 grouped single-table Views are implemented. The original Integration Readiness checks, including the standalone compatibility fixtures, passed in the hosted CI run for v1.2.2. The expanded hosted matrix passed on `main`. Authenticated remote Maven consumption is still open.
 
 JoinView, View Converter, SQL parsing, and custom output packages are deferred. Gradle and Maven Central publication are outside the current verification and delivery scope.
 

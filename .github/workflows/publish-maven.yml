@@ -1,0 +1,195 @@
+name: Publish Maven packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Annotated release tag on the selected main commit (vMAJOR.MINOR.PATCH)
+        required: true
+        type: string
+      registry_checked:
+        description: I verified that this version is absent for all four packages
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maven-package-publication
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+
+    steps:
+      - name: Check dispatch authorization
+        env:
+          REGISTRY_CHECKED: ${{ inputs.registry_checked }}
+        run: |
+          if ($env:GITHUB_REPOSITORY -cne 'forgottenlab/entity-model-generator' -or
+              $env:GITHUB_REF -cne 'refs/heads/main') {
+            throw 'Dispatch this workflow from main in the release repository.'
+          }
+          if ($env:GITHUB_RUN_ATTEMPT -ne '1' -or $env:REGISTRY_CHECKED -ne 'true') {
+            throw 'Check package inventory and submit a new dispatch with explicit confirmation.'
+          }
+
+      - name: Check out the dispatch commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Verify the release tag, POMs and changelogs
+        id: release
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          if ($env:RELEASE_TAG -cnotmatch '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') {
+            throw 'Expected a stable release tag in the form vMAJOR.MINOR.PATCH.'
+          }
+          $version = $env:RELEASE_TAG.Substring(1)
+          if ([version] $version -le [version] '1.2.2') {
+            throw 'Versions through v1.2.2 are reserved for published history.'
+          }
+
+          $tagRef = "refs/tags/$($env:RELEASE_TAG)^{}"
+          $remoteTag = git ls-remote --exit-code origin $tagRef
+          if ($LASTEXITCODE -ne 0 -or ($remoteTag -split '\s+')[0] -cne $env:GITHUB_SHA) {
+            throw 'The annotated remote tag must point to the main commit selected at dispatch.'
+          }
+
+          $parent = ([xml] (Get-Content -Raw pom.xml)).project
+          if ($parent.version -cne $version) { throw 'Release tag and root POM version differ.' }
+          foreach ($module in $parent.modules.module) {
+            $model = ([xml] (Get-Content -Raw "$module/pom.xml")).project
+            if ($model.parent.version -cne $version -or ($model.version -and $model.version -cne $version)) {
+              throw "Module $module does not use release version $version."
+            }
+          }
+          foreach ($fixture in 'plain-emg', 'annotation-processors') {
+            $model = ([xml] (Get-Content -Raw "integration-fixtures/$fixture/pom.xml")).project
+            if ($model.properties.'emg.version' -cne $version) {
+              throw "Fixture $fixture does not use release version $version."
+            }
+          }
+
+          $releaseHeadings = foreach ($file in 'CHANGELOG.md', 'CHANGELOG.zh-CN.md') {
+            $headings = @(Select-String -LiteralPath $file -Pattern '^## ' | ForEach-Object { $_.Line })
+            if ($headings[0] -cne '## [Unreleased]' -or
+                $headings[1] -cnotmatch "^## \[$([regex]::Escape($version))\] - \d{4}-\d{2}-\d{2}$") {
+              throw "$file must start with Unreleased followed by the dated release section for $version."
+            }
+            $headings[1]
+          }
+          if ($releaseHeadings[0] -cne $releaseHeadings[1]) { throw 'Changelog release dates differ.' }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Require the four successful CI jobs for the dispatch SHA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $workflow = "repos/$env:GITHUB_REPOSITORY/actions/workflows/ci.yml"
+          $runsJson = gh api --method GET "$workflow/runs" -f "head_sha=$env:GITHUB_SHA" -f branch=main -f event=push -f per_page=100
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot verify CI runs.' }
+          $run = ($runsJson | ConvertFrom-Json).workflow_runs |
+            Sort-Object -Property id -Descending | Select-Object -First 1
+          if ($run.head_sha -cne $env:GITHUB_SHA -or $run.event -cne 'push' -or
+              $run.head_branch -cne 'main' -or $run.conclusion -cne 'success' -or
+              $run.head_repository.full_name -cne $env:GITHUB_REPOSITORY) {
+            throw 'The latest matching main push CI run must have succeeded.'
+          }
+
+          $jobsUrl = "repos/$env:GITHUB_REPOSITORY/actions/runs/$($run.id)/attempts/$($run.run_attempt)/jobs?per_page=100"
+          $jobsJson = gh api --method GET $jobsUrl
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot verify CI jobs.' }
+          $jobs = ($jobsJson | ConvertFrom-Json).jobs
+          $expected = @('ubuntu-latest / Temurin 17', 'ubuntu-latest / Temurin 21',
+                        'windows-latest / Temurin 17', 'windows-latest / Temurin 21')
+          $successful = @($jobs | Where-Object {
+            $_.conclusion -ceq 'success' -and $_.head_sha -ceq $env:GITHUB_SHA
+          } | ForEach-Object { $_.name })
+          if ($jobs.Count -ne $expected.Count -or $successful.Count -ne $expected.Count -or
+              (Compare-Object $expected $successful -CaseSensitive)) {
+            throw 'CI must report all four successful matrix jobs for the dispatch commit.'
+          }
+          Write-Host "Verified CI run $($run.id), attempt $($run.run_attempt)."
+
+  publish:
+    needs: validate
+    if: github.run_attempt == 1 && github.ref == 'refs/heads/main' && github.repository == 'forgottenlab/entity-model-generator'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      RELEASE_VERSION: ${{ needs.validate.outputs.version }}
+      REGISTRY_URL: https://maven.pkg.github.com/forgottenlab/entity-model-generator
+
+    steps:
+      - name: Check out the verified commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Set up Temurin Java and Maven authentication
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          server-id: github
+          server-username: GITHUB_ACTOR
+          server-password: GITHUB_TOKEN
+          settings-path: ${{ runner.temp }}
+
+      - name: Check for existing release artifacts and deploy
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          $tagRef = "refs/tags/v$($env:RELEASE_VERSION)^{}"
+          $remoteTag = git ls-remote --exit-code origin $tagRef
+          if ($LASTEXITCODE -ne 0 -or ($remoteTag -split '\s+')[0] -cne $env:GITHUB_SHA) {
+            throw 'The remote release tag changed after validation.'
+          }
+
+          $credential = [pscredential]::new($env:GITHUB_ACTOR,
+            (ConvertTo-SecureString $env:GITHUB_TOKEN -AsPlainText -Force))
+          foreach ($module in 'entity-model-generator', 'emg-annotations', 'emg-core', 'emg-processor') {
+            $extensions = @('pom')
+            if ($module -ne 'entity-model-generator') { $extensions += 'jar' }
+            foreach ($extension in $extensions) {
+              $file = "$module-$env:RELEASE_VERSION.$extension"
+              $uri = "$env:REGISTRY_URL/io/github/forgottenlab/emg/$module/$env:RELEASE_VERSION/$file"
+              $request = @{
+                Uri = $uri
+                Authentication = 'Basic'
+                Credential = $credential
+                SkipHttpErrorCheck = $true
+                MaximumRedirection = 0
+                TimeoutSec = 30
+              }
+              $response = Invoke-WebRequest @request
+              if ([int] $response.StatusCode -ne 404) {
+                throw "Registry returned HTTP $([int] $response.StatusCode) for $file. Investigate before redispatching."
+              }
+            }
+          }
+
+          $deployArgs = @('-B', '-ntp', '-s', "$env:RUNNER_TEMP/settings.xml",
+                          "-Dmaven.repo.local=$env:RUNNER_TEMP/emg-release-m2",
+                          "-DaltReleaseDeploymentRepository=github::$env:REGISTRY_URL", 'clean', 'deploy')
+          mvn @deployArgs
+          if ($LASTEXITCODE -ne 0) { throw 'Deployment failed. Inspect the registry for partial publication.' }
