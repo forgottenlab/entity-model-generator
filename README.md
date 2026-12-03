@@ -65,29 +65,29 @@ The project uses a multi-module Maven build. `emg-processor` sets `proc=none` wh
 - Java 17 compilation target (`--release 17`)
 - Maven with JDK 17 as the reference build environment
 
-The latest stable GitHub Release is [v1.2.2](https://github.com/forgottenlab/entity-model-generator/releases/tag/v1.2.2). Its [hosted CI run](https://github.com/forgottenlab/entity-model-generator/actions/runs/37617991169) passed on Ubuntu with Temurin 17.
-
-The current development version is `1.2.3`, and its Maven artifacts are pending publication. Use `v1.2.2` for the stable source installation below.
-
-The unreleased development code has passed local builds on Windows 11 with Oracle JDK 17.0.12 and 21.0.8, using Maven 3.9.11 and isolated Maven repositories.
-
-The development matrix passed all four hosted combinations on `main` at `4c84c88`: Ubuntu and Windows, each with Temurin 17 and 21. The badge tracks the latest workflow on `main`. [Hosted CI run](https://github.com/forgottenlab/entity-model-generator/actions/runs/46870073506)
+The latest stable release is [v1.2.3](https://github.com/forgottenlab/entity-model-generator/releases/tag/v1.2.3). Its Maven artifacts are available from GitHub Packages. See [Testing](#-testing) for hosted CI and Windows remote consumer results.
 
 ## 📦 Quick Start
 
-### 1. Install EMG locally
+### 1. Authenticate to GitHub Packages
 
-Version `1.2.2` is not available from Maven Central. To use the published source version, build the release tag and install it into your local Maven repository.
+GitHub Packages requires authentication for Maven downloads, including public packages. Set `EMG_PACKAGES_USER` to your GitHub username and `EMG_PACKAGES_READ_TOKEN` to a classic personal access token with `read:packages` and access to the package. Add the server entry to `~/.m2/settings.xml` under `<servers>`. Its ID, `emg-github`, matches the repository ID in the consumer POM. [GitHub Maven registry](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-apache-maven-registry)
 
-```bash
-git clone --branch v1.2.2 --single-branch https://github.com/forgottenlab/entity-model-generator.git
-cd entity-model-generator
-mvn clean install
+```xml
+<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0">
+    <servers>
+        <server>
+            <id>emg-github</id>
+            <username>${env.EMG_PACKAGES_USER}</username>
+            <password>${env.EMG_PACKAGES_READ_TOKEN}</password>
+        </server>
+    </servers>
+</settings>
 ```
 
 ### 2. Configure the consumer POM
 
-The following is a copyable minimum Maven configuration. `emg-annotations` is a regular compile dependency, while `emg-processor` appears only in `annotationProcessorPaths`:
+This minimal consumer POM uses the published artifacts. `emg-annotations` is a regular compile dependency, and `emg-processor` goes in `annotationProcessorPaths`. Both use `emg.version`.
 
 ```xml
 <project xmlns="http://maven.apache.org/POM/4.0.0"
@@ -100,15 +100,26 @@ The following is a copyable minimum Maven configuration. `emg-annotations` is a 
     <version>1.0.0</version>
 
     <properties>
+        <emg.version>1.2.3</emg.version>
         <maven.compiler.release>17</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
+
+    <repositories>
+        <repository>
+            <id>emg-github</id>
+            <url>https://maven.pkg.github.com/forgottenlab/entity-model-generator</url>
+            <snapshots>
+                <enabled>false</enabled>
+            </snapshots>
+        </repository>
+    </repositories>
 
     <dependencies>
         <dependency>
             <groupId>io.github.forgottenlab.emg</groupId>
             <artifactId>emg-annotations</artifactId>
-            <version>1.2.2</version>
+            <version>${emg.version}</version>
         </dependency>
     </dependencies>
 
@@ -124,7 +135,7 @@ The following is a copyable minimum Maven configuration. `emg-annotations` is a 
                         <path>
                             <groupId>io.github.forgottenlab.emg</groupId>
                             <artifactId>emg-processor</artifactId>
-                            <version>1.2.2</version>
+                            <version>${emg.version}</version>
                         </path>
                     </annotationProcessorPaths>
                 </configuration>
@@ -169,16 +180,25 @@ This example generates `com.example.product.model.view.ProductBasicView`, whose 
 
 Maven adds generated source to the same compilation automatically. No Spring, MyBatis, Lombok, runtime reflection, extra YAML, manual `-s`, or manual generated-sources registration is required.
 
+<a name="1-install-emg-locally"></a>
+
+### Install from the release tag
+
+If you prefer a local source installation, build the stable tag and install it into your local Maven repository.
+
+```bash
+git clone --branch v1.2.3 --single-branch https://github.com/forgottenlab/entity-model-generator.git
+cd entity-model-generator
+mvn clean install
+```
+
+Keep the same consumer coordinates and `emg.version`. With the release installed in the Maven local repository used by the consumer, you can omit the `emg-github` repository and its credentials.
+
 ## ⚙️ Maven Configuration
 
-The consumer Maven configuration has two distinct responsibilities:
+The consumer declares `io.github.forgottenlab.emg:emg-annotations` under `dependencies` and `io.github.forgottenlab.emg:emg-processor` under `annotationProcessorPaths`. Maven resolves the `entity-model-generator` parent POM when reading EMG's artifact descriptors and resolves `emg-core` transitively through the processor. The processor's service descriptor registers `io.github.forgottenlab.emg.processor.AutoModelProcessor`.
 
-1. Place `io.github.forgottenlab.emg:emg-annotations:1.2.2` in regular `dependencies` so source code can reference the public annotations.
-2. Place `io.github.forgottenlab.emg:emg-processor:1.2.2` in the `maven-compiler-plugin` `annotationProcessorPaths` so `javac` can discover and run the Processor.
-
-Consumers do not need `emg-core` as a regular dependency; the Processor obtains it through its own Maven dependencies. The service descriptor is `META-INF/services/javax.annotation.processing.Processor`, which registers `io.github.forgottenlab.emg.processor.AutoModelProcessor`.
-
-A standard Maven build generates, registers, and compiles the source under `target/generated-sources/annotations`. The IDE is an editor aid, not the source of truth for generation success.
+A standard Maven build generates, registers, and compiles the source under `target/generated-sources/annotations`.
 
 ### Maven publication
 
@@ -190,37 +210,13 @@ The release rehearsal uses a new build repository, a local `file:` staging repos
 ./scripts/Test-MavenPublication.ps1 -OutputDirectory ../emg-staging-verification-jdk17
 ```
 
-### Planned GitHub Packages access
+<a name="planned-github-packages-access"></a>
 
-GitHub Packages is the intended Maven distribution channel. Local staging verifies the artifact layout and independent Maven consumption. Remote publication and authenticated download remain unverified. Use the following configuration once a Maven package version has been published and verified.
+### GitHub Packages access in CI
 
-Add this repository to the consumer POM and use the published version for both `emg-annotations` and `emg-processor`.
+A consumer workflow can use `GITHUB_TOKEN` with `packages: read` when the package grants read access to that workflow repository. Check package access before using this across repositories. Use the matching `emg-github` server ID from Quick Start. [GitHub Maven registry](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-apache-maven-registry)
 
-```xml
-<repositories>
-    <repository>
-        <id>emg-github</id>
-        <url>https://maven.pkg.github.com/forgottenlab/entity-model-generator</url>
-        <snapshots><enabled>false</enabled></snapshots>
-    </repository>
-</repositories>
-```
-
-Add a matching server to `~/.m2/settings.xml`. Supply the GitHub username and a personal access token (classic) with `read:packages` and repository access through the indicated environment variables. GitHub's Maven registry requires authentication for public packages as well. A separate consumer Actions workflow can use `GITHUB_TOKEN` with `packages: read` where the package permits that workflow repository to read it. Verify that access before adopting it across repositories. [GitHub Maven registry](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-apache-maven-registry)
-
-```xml
-<settings>
-    <servers>
-        <server>
-            <id>emg-github</id>
-            <username>${env.EMG_PACKAGES_USER}</username>
-            <password>${env.EMG_PACKAGES_READ_TOKEN}</password>
-        </server>
-    </servers>
-</settings>
-```
-
-The [publication workflow](.github/workflows/publish-maven.yml) runs only on manual dispatch from `main`. The maintainer confirms that the version is absent from all four packages. The workflow requires an annotated tag on the dispatch commit, matching Maven and changelog versions, and all four successful hosted CI jobs for that commit. Only the publishing job receives `packages: write`.
+The [publication workflow](.github/workflows/publish-maven.yml) is manually dispatched from `main`. The successful [v1.2.3 publication run](https://github.com/forgottenlab/entity-model-generator/actions/runs/47104477665) passed both validation and publishing.
 
 If a version already exists or deployment stops partway, inspect every coordinate and the workflow logs with authorized read access. A failed upload can leave some files present. Automatic reruns are blocked. When any part of that version exists, preserve the uploaded files and prepare a new version for any correction. Submit a fresh dispatch only after confirming the chosen version is unused.
 
@@ -368,7 +364,7 @@ View outputs carry an internal CLASS-retained `EmgGenerated` marker (generator, 
 
 If an incremental rebuild replaces `CLASS_OUTPUT` but retains generated source inputs, ownership can be recovered only when the marker matches and the compiler's source file identity exactly matches the target resource in its current `SOURCE_OUTPUT`. After schema and structure validation, EMG restores the class-output receipt. Copied markers in user sources, dependency classes, and corrupt receipts do not qualify. Class-only output without a receipt still requires clean regeneration; this recovery uses the JDK Trees API, with receipt-only behavior on unsupported compilers.
 
-In v1.2.2, different Windows file URI spellings can cause a retained View to be reported as an existing type after `CLASS_OUTPUT` is replaced. Run `mvn clean compile` to regenerate it. The [unreleased fix](CHANGELOG.md#unreleased) checks the actual source file against the Filer target, including case differences and Windows short and long names, while retaining the existing provenance checks.
+In v1.2.2, different Windows file URI spellings can cause a retained View to be reported as an existing type after `CLASS_OUTPUT` is replaced. Run `mvn clean compile` to regenerate it. The [v1.2.3 fix](CHANGELOG.md#123---2026-12-03) checks the actual source file against the Filer target, including case differences and Windows short and long names, while retaining the existing provenance checks.
 
 Changing selected fields (adding, removing, changing types or order) fails with `EMG generated type is stale; clean regeneration is required`. Run `mvn clean compile` to regenerate. Existing outputs from 1.2.0 without provenance also require one clean build when upgrading; the Processor cannot safely infer their ownership. Keep `emg-annotations` and `emg-processor` versions aligned. This policy covers Views, not V1 Converter incremental regeneration. Removed or renamed View declarations can leave orphaned outputs until a clean build.
 
@@ -389,7 +385,13 @@ The Demo also shows generated types in service/controller-style code and extends
 
 ## 🧪 Testing
 
-The [v1.2.2 release notes](https://github.com/forgottenlab/entity-model-generator/releases/tag/v1.2.2) report 81 Processor tests, including 19 incremental tests. The `1.2.3` development suite contains 84 Processor cases, including 22 incremental cases.
+The [v1.2.3 hosted CI run](https://github.com/forgottenlab/entity-model-generator/actions/runs/47087921478) passed on Ubuntu and Windows with Temurin 17 and 21. Each of the four jobs passed 84 Processor tests, including 22 incremental tests, and built the three standalone consumer configurations using an isolated Maven repository.
+
+Separate remote acceptance on Windows used JDK 17 and 21 with fresh consumer repositories. On each JDK, plain EMG, EMG-first, and Lombok-first all compiled against the published Maven artifacts. All seven POM/JAR files passed authenticated download and checksum verification. The [v1.2.3 Release](https://github.com/forgottenlab/entity-model-generator/releases/tag/v1.2.3) provides the checksum manifest.
+
+For historical context, [v1.2.2 CI](https://github.com/forgottenlab/entity-model-generator/actions/runs/37617991169) passed on Ubuntu with Temurin 17. The [v1.2.2 release notes](https://github.com/forgottenlab/entity-model-generator/releases/tag/v1.2.2) record 81 Processor tests, including 19 incremental tests.
+
+The development code was also built locally on Windows 11 with Oracle JDK 17.0.12 and 21.0.8 and Maven 3.9.11 in isolated repositories. The previous [hosted CI matrix at 4c84c88](https://github.com/forgottenlab/entity-model-generator/actions/runs/46870073506) passed the same four OS and JDK combinations.
 
 | Test class | Count | Coverage |
 | --- | ---: | --- |
@@ -446,13 +448,16 @@ It controls only V1 Response names and Converter mappings. View members are inde
 
 ### Can EMG be downloaded directly from Maven Central?
 
-Use the `v1.2.2` tag and run `mvn clean install` as shown in Quick Start. The consumer then resolves `1.2.2` from your local Maven repository.
+EMG is distributed through GitHub Packages. Use the authenticated Maven configuration in [Quick Start](#-quick-start), or install `v1.2.3` locally from the release tag. Maven Central distribution is outside the verified scope of this release.
+
+### GitHub Packages returns HTTP 401 or 403
+
+Check that the POM repository ID and the Maven settings server ID are both `emg-github`. Verify that the configured username and token environment variables are available to Maven and that the token grants read access to the package.
 
 ## ⚠️ Current Limitations
 
-- EMG has a stable source release. Production readiness has yet to be verified.
-- The documented install path uses a local Maven build. Remote Maven consumption through GitHub Packages remains unverified.
-- Gradle and JDK 25 remain unverified.
+- v1.2.3 has verified Maven distribution and independent consumer builds. Production readiness and regression testing in an application outside the standalone fixtures remain unverified.
+- Gradle and JDK 25 remain unverified. Maven Central distribution is outside the verified scope of this release.
 - JoinView, View Converter, and SQL parsing are not supported.
 - Custom output packages are not configurable; Views use the fixed `model.view` convention.
 - Only directly declared, non-`static` source fields are collected; inherited fields are excluded.
@@ -462,9 +467,9 @@ Use the `v1.2.2` tag and run `mvn clean install` as shown in Quick Start. The co
 
 ## 🗺️ Roadmap
 
-V1 standard models and V2 grouped single-table Views are implemented. The original Integration Readiness checks, including the standalone compatibility fixtures, passed in the hosted CI run for v1.2.2. The expanded hosted matrix passed on `main`. Authenticated remote Maven consumption is still open.
+V1 standard models and V2 grouped single-table Views are implemented. v1.2.3 completes the verified GitHub Packages release and independent Maven consumer checks. Application-level regression testing with the published artifacts is still pending.
 
-JoinView, View Converter, SQL parsing, and custom output packages are deferred. Gradle and Maven Central publication are outside the current verification and delivery scope.
+Java 25 compatibility remains unverified. Maven Central distribution remains outside the current delivery scope. JoinView, View Converter, SQL parsing, and custom output packages remain deferred. Gradle remains outside the current verification scope.
 
 The roadmap describes future work. Release scope and timing are decided separately.
 
