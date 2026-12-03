@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [1.2.3] - 2026-12-03
+
 ### Added
 
 - 准备父 POM、Annotations、Core 和 Processor 的 Maven 发布，并提供验证独立消费者的本地 staging 演练。GitHub Packages 发布仍待验证。

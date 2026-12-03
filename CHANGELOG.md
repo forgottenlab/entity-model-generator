@@ -4,6 +4,8 @@ All notable changes to this project will be documented here. The format follows 
 
 ## [Unreleased]
 
+## [1.2.3] - 2026-12-03
+
 ### Added
 
 - Prepare Maven publication of the parent POM, annotations, core, and processor, with a local staging rehearsal that verifies standalone consumers. GitHub Packages publication is pending.
