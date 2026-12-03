@@ -65,6 +65,8 @@ The project uses a multi-module Maven build. `emg-processor` sets `proc=none` wh
 
 The latest stable GitHub Release is [v1.2.2](https://github.com/forgottenlab/entity-model-generator/releases/tag/v1.2.2). Its [hosted CI run](https://github.com/forgottenlab/entity-model-generator/actions/runs/37617991169) passed on Ubuntu with Temurin 17.
 
+The current development version is `1.2.3`, and its Maven artifacts are pending publication. Use `v1.2.2` for the stable source installation below.
+
 The unreleased development code has passed local builds on Windows 11 with Oracle JDK 17.0.12 and 21.0.8, using Maven 3.9.11 and isolated Maven repositories.
 
 The development matrix passed all four hosted combinations on `main` at `4c84c88`: Ubuntu and Windows, each with Temurin 17 and 21. The badge tracks the latest workflow on `main`. [Hosted CI run](https://github.com/forgottenlab/entity-model-generator/actions/runs/46870073506)
@@ -385,7 +387,7 @@ The Demo also shows generated types in service/controller-style code and extends
 
 ## 🧪 Testing
 
-The [v1.2.2 release notes](https://github.com/forgottenlab/entity-model-generator/releases/tag/v1.2.2) report 81 Processor tests, including 19 incremental tests. The unreleased development suite contains 84 Processor cases, including 22 incremental cases.
+The [v1.2.2 release notes](https://github.com/forgottenlab/entity-model-generator/releases/tag/v1.2.2) report 81 Processor tests, including 19 incremental tests. The `1.2.3` development suite contains 84 Processor cases, including 22 incremental cases.
 
 | Test class | Count | Coverage |
 | --- | ---: | --- |
