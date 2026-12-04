@@ -5,6 +5,8 @@
 <p align="center">🌐 <a href="README.md">English</a> · <strong>简体中文</strong></p>
 
 <p align="center">
+  <a href="pom.xml"><img src="https://img.shields.io/badge/Java-17%20target-b95413?style=flat-square&amp;labelColor=555555" alt="Java 17 编译目标"></a>
+  <a href="pom.xml"><img src="https://img.shields.io/badge/Maven-build-c71a36?style=flat-square&amp;labelColor=555555" alt="Maven 项目构建"></a>
   <a href="https://github.com/forgottenlab/entity-model-generator/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/forgottenlab/entity-model-generator/ci.yml?branch=main&amp;style=flat-square&amp;label=CI" alt="main 分支 CI 状态"></a>
   <a href="https://github.com/forgottenlab/entity-model-generator/releases"><img src="https://img.shields.io/github/v/release/forgottenlab/entity-model-generator?style=flat-square&amp;label=Release" alt="最新发布版本"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-456e91?style=flat-square&amp;labelColor=555555" alt="Apache 2.0 许可证"></a>
